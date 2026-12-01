@@ -12,7 +12,7 @@ export default defineConfig({
       formats: ['es']
     },
     rollupOptions: {
-      external: [/^lit-html(\/.*)?$/],
+      external: [/^lit-html(\/.*)?$/, /^matchbox-wc(\/.*)?$/],
       // One file per module, so a consumer's bundler can drop components they never import
       output: {
         preserveModules: true,

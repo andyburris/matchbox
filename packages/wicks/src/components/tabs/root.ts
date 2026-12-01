@@ -1,5 +1,5 @@
 import { directive, type DirectiveResult } from "lit-html/directive.js";
-import { defineContext } from "../../context";
+import { defineContext, defineEvent } from "matchbox-wc/protocols";
 import { RootController, RootDirective } from "../../root";
 import type { TabListDirective } from "./list";
 import type { PanelDirective } from "./panel";
@@ -18,6 +18,11 @@ export type TabsOptions = {
 };
 
 export const TabsContext = defineContext<TabsRoot>("wicks-tabs");
+
+declare global {
+  interface GlobalEventHandlersEventMap { "tabs-change": CustomEvent<string> }
+}
+export const TabsChangeEvent = defineEvent("tabs-change");
 
 export class TabsRoot extends RootController<TabsOptions> {
   private readonly tabs = new Set<TabDirective>();
@@ -55,9 +60,7 @@ export class TabsRoot extends RootController<TabsOptions> {
     const stored = this.isControlled ? this.controlledValue : this.ownValue;
     if (stored !== value) {
       if (!this.isControlled) this.ownValue = value;
-      this.element.dispatchEvent(new CustomEvent("tabs-change", {
-        detail: value, bubbles: true, composed: true
-      }));
+      this.element.dispatchEvent(TabsChangeEvent.create(value));
     }
 
     this.sync();

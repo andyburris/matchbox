@@ -23,6 +23,9 @@
     "build": "vite build",
     "prepack": "cp ../../LICENSE.md . && vite build"
   },
+  "dependencies": {
+    "matchbox-wc": "^0.4.0"
+  },
   "peerDependencies": {
     "lit-html": "~3.3.3"
   },

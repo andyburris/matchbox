@@ -1,7 +1,7 @@
 {
   "name": "matchbox-wc",
   "description": "A small library for writing web components declaratively",
-  "version": "0.3.3",
+  "version": "0.4.0",
   "license": "MIT",
   "author": "Andy Burris",
   "repository": { "type": "git", "url": "git+https://github.com/andyburris/matchbox.git", "directory": "packages/core" },
@@ -16,6 +16,10 @@
     ".": {
       "types": "./dist/index.d.ts",
       "import": "./dist/matchbox-wc.js"
+    },
+    "./protocols": {
+      "types": "./dist/protocols/index.d.ts",
+      "import": "./dist/protocols.js"
     }
   },
   "files": ["dist", "src"],

@@ -1,7 +1,7 @@
 import { noChange, type ElementPart } from "lit-html";
 import { AsyncDirective } from "lit-html/async-directive.js";
 import { PartType, type PartInfo } from "lit-html/directive.js";
-import { requestContext, type Context } from "./context";
+import { type Context } from "matchbox-wc/protocols";
 
 /**
  * Base for a directive that belongs to a root: finds the root providing `context`, keeps its
@@ -51,7 +51,7 @@ export abstract class PartDirective<R, A extends unknown[]> extends AsyncDirecti
   private findRoot(): void {
     if (this.root || !this.isConnected) return;
 
-    const root = requestContext(this.element, this.context);
+    const root = this.context.request(this.element);
     if (!root) return;
 
     this.root = root;

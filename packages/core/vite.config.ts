@@ -8,10 +8,12 @@ export default defineConfig({
   ],
   build: {
     lib: {
-      entry: resolve(import.meta.dirname, 'src/index.ts'),
-      name: 'Matchbox',
-      fileName: 'matchbox-wc',
-      formats: ['es'] // Output standard modern EcmaScript Modules
+      entry: {
+        'matchbox-wc': resolve(import.meta.dirname, 'src/index.ts'),
+        protocols: resolve(import.meta.dirname, 'src/protocols/index.ts'),
+      },
+      formats: ['es'], // Output standard modern EcmaScript Modules
+      fileName: (_format, entryName) => `${entryName}.js`,
     },
     rollupOptions: {
       // Don't bundle lit-html into the library file; let the user's project provide it

@@ -43,7 +43,7 @@ const QueryChanged = defineEvent<string>("query-changed")
 component((placeholder: string) => html`
   <input placeholder=${placeholder} @input=${(e: Event) => {
     const input = e.target as HTMLInputElement
-    input.dispatchEvent(QueryChanged(input.value))
+    input.dispatchEvent(QueryChanged.create(input.value))
   }}>
 `, { delegatesFocus: true }).register("search-field", [{ placeholder: "" }])
 
@@ -99,7 +99,7 @@ component(() => {
 
     <p>Controlled, horizontal, automatic activation</p>
     <div ${tabs.root({ value: selected })}
-         @tabs-change=${(e: Event) => setSelected((e as CustomEvent<string>).detail)}>
+         @tabs-change=${tabs.ChangeEvent.handler((value) => setSelected(value))}>
       <div ${tabs.list()}>
         <button ${tabs.tab("account")}>Account</button>
         <button ${tabs.tab("password")}>Password</button>

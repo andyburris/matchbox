@@ -1,5 +1,5 @@
 import { directive, type DirectiveResult } from "lit-html/directive.js";
-import { defineContext } from "../../context";
+import { defineContext, defineEvent } from "matchbox-wc/protocols";
 import { RootController, RootDirective } from "../../root";
 import type { ComboboxInputDirective } from "./input";
 import type { ComboboxLabelDirective } from "./label";
@@ -28,6 +28,17 @@ export type ComboboxOptions = {
 };
 
 export const ComboboxContext = defineContext<ComboboxRoot>("wicks-combobox");
+
+declare global {
+  interface GlobalEventHandlersEventMap {
+    "combobox-change": CustomEvent<string | null>;
+    "combobox-open-change": CustomEvent<boolean>;
+    "combobox-highlight": CustomEvent<string | null>;
+  }
+}
+export const ComboboxChangeEvent = defineEvent("combobox-change");
+export const ComboboxOpenChangeEvent = defineEvent("combobox-open-change");
+export const ComboboxHighlightEvent = defineEvent("combobox-highlight");
 
 export class ComboboxRoot extends RootController<ComboboxOptions> {
   private readonly options = new Set<ComboboxOptionDirective>();
@@ -81,7 +92,7 @@ export class ComboboxRoot extends RootController<ComboboxOptions> {
 
   select(value: string | null): void {
     if (!this.valueIsControlled) this.ownValue = value;
-    this.emit("combobox-change", value);
+    this.element.dispatchEvent(ComboboxChangeEvent.create(value));
     this.setOpen(false);
     if (this.fillInputOnSelect) {
       this.input?.fill(value === null ? "" : this.optionFor(value)?.label ?? "");
@@ -93,14 +104,14 @@ export class ComboboxRoot extends RootController<ComboboxOptions> {
     if (this.open === open) return;
     if (!this.openIsControlled) this.ownOpen = open;
     if (!open) this.activeValue = null;
-    this.emit("combobox-open-change", open);
+    this.element.dispatchEvent(ComboboxOpenChangeEvent.create(open));
     this.sync();
   }
 
   highlight(value: string | null): void {
     if (this.activeValue === value) return;
     this.activeValue = value;
-    this.emit("combobox-highlight", value);
+    this.element.dispatchEvent(ComboboxHighlightEvent.create(value));
     this.sync();
     if (value !== null) this.optionFor(value)?.scrollIntoView();
   }
@@ -181,10 +192,6 @@ export class ComboboxRoot extends RootController<ComboboxOptions> {
       // The set preserves registration order, which is the list's order before any ranking
       list.reorder(ranker, this.query, [...this.options].filter((o) => list.holds(o)));
     }
-  }
-
-  private emit(type: string, detail: unknown): void {
-    this.element.dispatchEvent(new CustomEvent(type, { detail, bubbles: true, composed: true }));
   }
 
   private onFocusOut = (event: Event) => {

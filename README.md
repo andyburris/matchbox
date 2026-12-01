@@ -1,6 +1,6 @@
 # Matchbox
 
-A small library for writing [web components](https://developer.mozilla.org/en-US/docs/Web/API/Web_components) declaratively. Plus a handful of other features ([default stylesheets](#default-stylesheets), [context](#context), [prerendering](#prerendering)) that add up to a much simpler development experience.
+A small library for writing [web components](https://developer.mozilla.org/en-US/docs/Web/API/Web_components) declaratively. Plus a handful of other features ([default stylesheets](#default-and-per-component-stylesheets), [context](#context), [prerendering](#prerendering)) that add up to a much simpler development experience.
 
 ![NPM Version](https://img.shields.io/npm/v/matchbox-wc)
 
@@ -142,7 +142,7 @@ For any functions that wrap `remember`, it's best practice to start their names 
 ### State mutation and `defineEvent()`
 In general in Matchbox, you want to pass data down the component tree as plain values, not `State` values, so users of your components don't need to install Matchbox to use them. But not having the source `State` makes it difficult to easily mutate state. You can always pass mutation callbacks into components as properties, but down deep trees that often becomes tedious.
 
-Instead, you're encouraged to use the built-in event system for mutations. Matchbox provides some helpers to make the process easier.
+Instead, you're encouraged to use the DOM's native event system for mutations. Matchbox provides some helpers to make the process easier.
 
 Start by defining an event:
 ```ts
@@ -154,7 +154,7 @@ Then you can dispatch the event like any other `Event`:
 component(() => {
   const item: Item = ...;
   return html`
-    <button @click=${(e: Event) => e.currentTarget!.dispatchEvent(AddItemEvent(item))}>
+    <button @click=${(e: Event) => e.currentTarget!.dispatchEvent(AddItemEvent.create(item))}>
       Click me!
     </button>
   `
@@ -295,7 +295,9 @@ component((value: string) => {
 }).register("demo-list-item",[{ value: "" }])
 ```
 
-(For ergonomics, `rememberContextConsumer` returns a non-nullable type, even though it will be undefined if you use it without a provider above it. If you have scenarios where that is the intended behavior, cast the value to `T | undefined`.)
+> For ergonomics, `rememberContextConsumer` returns a non-nullable type, even though it will be undefined if you use it without a provider above it. If you have scenarios where that is the intended behavior, cast the value to `T | undefined`.
+
+> To provide multiple contexts on a single element, use `combineProviders` like so: `@context-request=${combineProviders(provider1, provider2, ...)}`.
 
 
 ## Advanced features
@@ -316,7 +318,7 @@ So, in a render function, you can use `rememberHost()` to get a handle to the ho
 The `component()` function takes an optional configuration object. Some of the parameters include:
 - [`shadowRootMode`](https://developer.mozilla.org/en-US/docs/Web/API/ShadowRoot/mode)
 - [`delegatesFocus`](https://developer.mozilla.org/en-US/docs/Web/API/ShadowRoot/delegatesFocus)
-- [`adoptedStyleSheets`](#default-stylesheets)
+- [`adoptedStyleSheets`](#default-and-per-component-stylesheets)
 
 
 ### Setting attributes, properties, or children on a `${Component()}`
