@@ -1,7 +1,7 @@
 import { noChange, type ElementPart } from "lit-html";
 import { AsyncDirective } from "lit-html/async-directive.js";
 import { PartType, type PartInfo } from "lit-html/directive.js";
-import { type Context } from "matchbox-wc/protocols";
+import { type Context } from "@matchbox-wc/protocols";
 
 /**
  * Base for a directive that belongs to a root: finds the root providing `context`, keeps its

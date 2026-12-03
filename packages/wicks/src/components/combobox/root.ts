@@ -1,5 +1,5 @@
 import { directive, type DirectiveResult } from "lit-html/directive.js";
-import { defineContext, defineEvent } from "matchbox-wc/protocols";
+import { defineContext, defineEvent } from "@matchbox-wc/protocols";
 import { RootController, RootDirective } from "../../root";
 import type { ComboboxInputDirective } from "./input";
 import type { ComboboxLabelDirective } from "./label";

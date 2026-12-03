@@ -24,22 +24,34 @@ type ContextRequest<T> = Event & {
 export function defineContext<T>(description?: string): Context<T> {
   const context: Context<T> = {
     description,
-    provider: (value) => createProvider(context, value),
-    request: (target) => {
-      let value: T | undefined;
-      dispatchRequest(target, context, false, (provided) => { value = provided; });
-      return value;
-    },
-    subscribe: (target, callback) => {
-      let unsubscribe: (() => void) | undefined;
-      dispatchRequest(target, context, true, (value, unsub) => {
-        unsubscribe = unsub;
-        callback(value);
-      });
-      return () => unsubscribe?.();
-    },
+    provider: (value) => createContextProvider(context, value),
+    request: (target) => requestContext(context, target),
+    subscribe: (target, callback) => subscribeToContext(context, target, callback),
   };
   return context;
+}
+
+/*
+ * The standalone versions of a context's methods. These only use `context` as a key compared with ===,
+ * so they work with a context made by any copy or version of this package. Libraries should call these
+ * rather than the methods, which run whichever copy created the context.
+ */
+
+/** Same as `context.request(target)` */
+export function requestContext<T>(context: Context<T>, target: EventTarget): T | undefined {
+  let value: T | undefined;
+  dispatchRequest(target, context, false, (provided) => { value = provided; });
+  return value;
+}
+
+/** Same as `context.subscribe(target, callback)` */
+export function subscribeToContext<T>(context: Context<T>, target: EventTarget, callback: (value: T) => void): () => void {
+  let unsubscribe: (() => void) | undefined;
+  dispatchRequest(target, context, true, (value, unsub) => {
+    unsubscribe = unsub;
+    callback(value);
+  });
+  return () => unsubscribe?.();
 }
 
 function dispatchRequest<T>(target: EventTarget, context: Context<T>, subscribe: boolean, callback: ContextCallback<T>): void {
@@ -53,7 +65,8 @@ function dispatchRequest<T>(target: EventTarget, context: Context<T>, subscribe:
   target.dispatchEvent(event);
 }
 
-function createProvider<T>(context: Context<T>, initial: T): ContextProvider<T> {
+/** Same as `context.provider(initial)` */
+export function createContextProvider<T>(context: Context<T>, initial: T): ContextProvider<T> {
   let current = initial;
   const subscribers = new Set<ContextCallback<T>>();
 
@@ -77,9 +90,8 @@ function createProvider<T>(context: Context<T>, initial: T): ContextProvider<T> 
   };
 }
 
-/** Helper to listen to several context providers in a single "context-request" event handler. */
-export function combineProviders(...handlers: ((event: Event) => void)[]): (event: Event) => void {
-  return (event) => {
-    for (const handle of handlers) handle(event);
-  };
+/** A `context-request` listener that answers for each of `providers` */
+export function provideContext(...providers: Pick<ContextProvider<unknown>, "handle">[]): (event: Event) => void {
+  return (event) => { for (const provider of providers) provider.handle(event); };
 }
+

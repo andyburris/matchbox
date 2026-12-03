@@ -1,15 +1,19 @@
 
+import { activeMatchboxOptions } from "./config";
+import type { EqualityCheck } from "./equals";
 import { runtime } from "./reactivity";
 
 export const Disposable = Symbol('Disposable');
 
-// @ts-ignore unused generic
-export type RememberOptions<T> = {}
+export type RememberOptions<K> = {
+  /** Defaults to the configureMatchbox() defaultEqualityCheck */
+  equalityCheck?: EqualityCheck<K>;
+};
 
-export function remember<T>(
+export function remember<T, K = unknown>(
   calculation: () => T, 
-  keys: any[] = [],
-  // _options: RememberOptions<T> = {},
+  keys: K[] = [],
+  options: RememberOptions<K> = {},
 ): T {
 
   const controller = runtime.currentController;
@@ -29,8 +33,9 @@ export function remember<T>(
 
   // Subsequent passes
   const record = cache[index];
+  const equalityCheck = options.equalityCheck ?? activeMatchboxOptions.defaultEqualityCheck;
   const keysChanged = keys.length !== record.keys.length || 
-    keys.some((k, i) => k !== record.keys[i]);
+    keys.some((k, i) => !equalityCheck(k, record.keys[i]));
 
   if (keysChanged) {
     if (record.value && typeof record.value[Disposable] === 'function') {

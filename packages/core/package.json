@@ -16,16 +16,15 @@
     ".": {
       "types": "./dist/index.d.ts",
       "import": "./dist/matchbox-wc.js"
-    },
-    "./protocols": {
-      "types": "./dist/protocols/index.d.ts",
-      "import": "./dist/protocols.js"
     }
   },
   "files": ["dist", "src"],
   "scripts": {
     "build": "vite build",
     "prepack": "cp ../../README.md ../../LICENSE.md . && vite build"
+  },
+  "dependencies": {
+    "@matchbox-wc/protocols": "^0.1.0"
   },
   "peerDependencies": {
     "lit-html": "~3.3.3"

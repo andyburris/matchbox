@@ -1,6 +1,6 @@
 import { combobox, tabs } from "@matchbox-wc/wicks";
 import { html } from "lit-html";
-import { autofocusOnOpen, component, configureMatchbox, defineContext, defineEvent, hydrate, type MutableState, mutableStateOf, remember, rememberContextConsumer, rememberContextProvider } from "matchbox-wc";
+import { args, attr, autofocusOnOpen, component, configureMatchbox, defineContext, defineEvent, hydrate, listen, type MutableState, mutableStateOf, prop, provideContext, remember, rememberContextConsumer, rememberContextProvider } from "matchbox-wc";
 import baseCss from "./index.css?inline";
 
 const globalSheet = new CSSStyleSheet();
@@ -20,7 +20,7 @@ component((initial: number, label: string) => {
       <button @click=${() => setValue(value + 1)}>Increment outer</button>
     </div>
   `;
-}).register("outer-counter", [{ initial: 4 }, { label: "" }])
+}).register("outer-counter", args({ initial: attr.number(4) }, { label: attr.string("") }))
 
 const InnerCounter = component((labels: { outer: string, inner: string }, outerNum: number) => {
   const { outer: outerLabel, inner: innerLabel } = labels
@@ -31,7 +31,7 @@ const InnerCounter = component((labels: { outer: string, inner: string }, outerN
     <p>${outerLabel} + ${innerLabel}: ${outerNum + innerValue}</p>
     <button @click=${() => setInnerValue(innerValue + 1)}>Increment inner</button>
   `
-}).register("inner-counter", [{ labels: { outer: "Outer", inner: "Inner" } }, { outerNum: 4 }])
+}).register("inner-counter", args({ labels: prop({ outer: "Outer", inner: "Inner" }) }, { outerNum: attr.number(4) }))
 
 
 const FRUITS = ["Apple", "Banana", "Cherry", "Durian", "Elderberry", "Fig", "Grape", "Honeydew", "Jackfruit", "Kiwi"]
@@ -45,7 +45,7 @@ component((placeholder: string) => html`
     const input = e.target as HTMLInputElement
     input.dispatchEvent(QueryChanged.create(input.value))
   }}>
-`, { delegatesFocus: true }).register("search-field", [{ placeholder: "" }])
+`, { delegatesFocus: true }).register("search-field", args({ placeholder: attr.string("") }))
 
 
 component(() => {
@@ -60,8 +60,8 @@ component(() => {
   return html`
     <button popovertarget="fruit-search">${basketContents.length} fruit${basketContents.length ? "s" : ""} in basket</button>
     <div popover id="fruit-search" ${autofocusOnOpen()}>
-      <search-field autofocus placeholder="Fruit name" ${QueryChanged.listen(setQuery)}></search-field>
-      <div @context-request=${provideSelectedFruit}>
+      <search-field autofocus placeholder="Fruit name" ${listen(QueryChanged, setQuery)}></search-field>
+      <div @context-request=${provideContext(provideSelectedFruit)}>
         ${shown.map((v) => html`${FruitListItem(v).with({ class: "f-l-i" }, html`<em>${v}</em>`)}`)}
       </div>
     </div>
@@ -123,7 +123,7 @@ component(() => {
       <div ${tabs.panel("three")}><p>Third panel</p></div>
     </div>
   `
-}).register("tabs-demo", [])
+}).register("tabs-demo")
 
 
 const comboboxStyles = html`

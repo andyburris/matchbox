@@ -1,9 +1,9 @@
-import { Disposable, remember } from "./remember";
+import { Disposable, remember, type RememberOptions } from "./remember";
 
 export type EffectCleanup = () => void;
 export type EffectCallback = (signal: AbortSignal) => (EffectCleanup | void | Promise<EffectCleanup | void>);
 
-export function rememberLaunchedEffect(effect: EffectCallback, keys: any[] = []): void {
+export function rememberLaunchedEffect<K = unknown>(effect: EffectCallback, keys: K[] = [], options: RememberOptions<K> = {}): void {
   remember(() => {
     const abortController = new AbortController();
     let cleanupPromise: Promise<EffectCleanup | void> | EffectCleanup | void;
@@ -21,5 +21,5 @@ export function rememberLaunchedEffect(effect: EffectCallback, keys: any[] = [])
         if (typeof resolvedCleanup === 'function') resolvedCleanup();
       }
     };
-  }, keys);
+  }, keys, options);
 }

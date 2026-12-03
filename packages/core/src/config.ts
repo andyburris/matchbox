@@ -1,3 +1,4 @@
+import { valueOfEquals, type EqualityCheck } from "./equals";
 import { type HydrateDOM } from "./hydrate";
 import { runtime } from "./reactivity";
 
@@ -5,13 +6,15 @@ import { runtime } from "./reactivity";
 export type MatchboxOptions = {
   defaultAdoptedStylesheets: CSSStyleSheet[],
   hydrate: HydrateDOM | null,
-  componentTag: `${string}-${string}`,
+  unregisteredComponentTag: `${string}-${string}`,
+  defaultEqualityCheck: EqualityCheck<unknown>,
 }
 
 export let activeMatchboxOptions: MatchboxOptions = {
   defaultAdoptedStylesheets: [],
   hydrate: null,
-  componentTag: "mb-component",
+  unregisteredComponentTag: "mb-component",
+  defaultEqualityCheck: valueOfEquals,
 }
 
 export function configureMatchbox(options: Partial<MatchboxOptions>) {

@@ -12,7 +12,7 @@ npm i matchbox-wc lit-html
 register a component in `index.ts`:
 ```ts
 import { html } from "lit-html";
-import { component, mutableStateOf, remember } from "matchbox-wc";
+import { args, attr, component, mutableStateOf, remember } from "matchbox-wc";
 
 component((initial: number, label: string) => {
   const [value, setValue] = remember(() => mutableStateOf(initial));
@@ -25,7 +25,7 @@ component((initial: number, label: string) => {
   `;
 }).register(
   "my-counter", // tag name
-  [{ initial: 1 }, { label: "" }] // default values for attributes/properties
+  args({ initial: attr.number(1) }, { label: attr.string("") }) // maps attributes/properties to parameters in the render fn
 )
 ```
 
@@ -60,10 +60,10 @@ const ParentComponent = component(() => html`<div>${ChildComponent("hello world"
 
 Anonymous components can't be used in HTML. To use one in HTML, register it as a custom element by calling `.register()` with:
 1. the tag name (must conform to the [`kebab-case` standard](https://developer.mozilla.org/en-US/docs/Web/API/CustomElementRegistry/define#valid_custom_element_names))
-2. default values for its parameters (to use if an HTML caller doesn't pass them)
+2. a mapping of the element's attributes and properties to the parameters of its render function (see [Properties and attributes](#properties-and-attributes))
 ```ts
 component((text: string) => html`<p>${text}</p>`)
-  .register("child-component", [{ text: "" }])
+  .register("child-component", args({ text: attr.string("") }))
 ```
 ```html
 <child-component text="hello world"></child-component>
@@ -76,11 +76,33 @@ component((text: string) => html`<p>${text}</p>`)
 - If you haven't used Lit's ``` html`` ``` templates before, see [this appendix](#html-templates).
 
 ### Properties and attributes
-For registered components, each parameter becomes a property that you can set on the component, either inside a Lit template with `.property=${}`, or in vanilla JS with `.property = `.
+The second argument to `.register()` maps how the properties and attributes of an element are passed as arguments into the render function. 
+If a component's render function takes multiple arguments, use `args()`:
+```ts
+component((label: string, date: Date) => ...)
+  .register("my-date", args({ label: attr.string("") }, { date: prop(new Date(0)) }))
+```
+If a component's render function takes a single object, use `props()`:
+```ts
+type MyDateProps = { label: string, date: Date };
+component(({ label, date }: MyDateProps) => ...)
+  .register("my-date", props({ label: attr.string(""), date: prop(new Date(0)) }))
+```
+Every parameter must be mapped, including optional ones. If you need more complex mapping, `props()` can be nested inside `args()` or even inside other `props()`, and every `attr` or `prop` inside it will be flattened onto the element.
 
-Matchbox determines if each parameter should also be an attribute, which can be set in regular HTML. It will convert `camelCase` parameter names into `kebab-case` if they're attributes. In general, any `string`, `number`, or `boolean` parameters become attributes, but if you want them to only be properties, you can wrap their default in `property()`
+Both `{ initialNum: attr.number(0) }`s and `{ initialNum: prop(0) }`s will create a property on the element called `initialNum`. If you use `attr`, an attribute will also be added that you can set in HTML:
+```html
+<my-counter initial-num="4"></my-counter>
+```
+> `attr`s will automatically convert any `camelCase` name (`initialNum`) to a `kebab-case` name (`initial-num`) for the HTML.
 
-> Note that properties and attributes are driven by the **defaults**, not the parameters of the render function. For example, if you name a default something other than the parameter name, the property (and attribute) will be the default's name. Additionally, if the default is a string, then an attribute like `attr="false"` will pass the string `"false"` into the render function. But if the default is a boolean, the same attribute will pass in the boolean `false`. (Typescript should check most of this.)
+> - `attr.string` and `attr.number` have corresponding `attr.optional.string()` and `attr.optional.number()`s, for parameters that default to `undefined` when unspecified. 
+> - `attr.boolean` has no `optional` because it follows native behavior where any present value (including the string `"false"`) counts as `true`, and the attribute being missing counts as `false`. 
+> - `attr.custom` allows you to convert your own types:
+>   ```ts
+>   const dateConverter = { parse: (raw: string) => new Date(raw), stringify: (d: Date) => d.toISOString().slice(0, 10) }
+>   const dateAttr = (d: Date) => attr.custom(dateConverter, d)
+>   ```
 
 
 ## State management
@@ -120,7 +142,7 @@ component((initial: number) => {
   `
 })
 ```
-`.value` returns a plain `T`—you can use it like any other plain value. You can use the plain value in most cases. The only exception is if a callback (`Promise`, `requestAnimationFrame`, window event handler, etc.) needs to use updates from a future render—the destrucured values will be stale, while the `State` returned from `remember()` will always hold the value from the most recent render.
+`.value` returns a plain `T`—you can use it like any other plain value. You can use the plain value in most cases. The only exception is if a callback (`Promise`, `requestAnimationFrame`, window event handler, etc.) needs to use updates from a future render—the destructured values will be stale, while the `State` returned from `remember()` will always hold the value from the most recent render.
 
 > Inside the render function, you almost always want to create a `State` inside of a `remember()` block. It's possible to create it outside of one, but it will get recalculated and reset on every render in that case, making it mostly useless.
 
@@ -166,7 +188,7 @@ Then, in the component that owns the source state, you can listen for the event 
 component(() => {
   const [allItems, setAllItems] = remember(() => mutableStateOf<Item[]>([]))
   return html`
-    <div ${AddItemEvent.listen((item) => setAllItems([...allItems, item]))}>
+    <div ${listen(AddItemEvent, (item) => setAllItems([...allItems, item]))}>
       ...
     </div>
   `
@@ -237,7 +259,7 @@ component((items: string[]) => html`
   <ul>
     ${items.map((item, i) => html`<li>${i}. ${item}</li>`)}
   </ul>
-`).register("list-parent", [{ items: [] }])
+`).register("list-parent", args({ items: prop<string[]>([]) }))
 ```
 ```ts
 html`<list-parent .items=${["a", "b", "c"]}></list-parent>`
@@ -273,7 +295,7 @@ component(() => {
   const selectedState = remember(() => mutableStateOf<string | null>(null))
   const contextProvider = rememberContextProvider(DemoContext, selectedState);
   return html`
-    <ul role="listbox" @context-request=${contextProvider}>
+    <ul role="listbox" @context-request=${provideContext(contextProvider)}>
       <slot></slot>
     </ul>
   `
@@ -292,12 +314,10 @@ component((value: string) => {
       @mouseenter=${() => setSelectedValue(value)}
     >${value}</li>
   `
-}).register("demo-list-item",[{ value: "" }])
+}).register("demo-list-item", args({ value: attr.string("") }))
 ```
 
 > For ergonomics, `rememberContextConsumer` returns a non-nullable type, even though it will be undefined if you use it without a provider above it. If you have scenarios where that is the intended behavior, cast the value to `T | undefined`.
-
-> To provide multiple contexts on a single element, use `combineProviders` like so: `@context-request=${combineProviders(provider1, provider2, ...)}`.
 
 
 ## Advanced features
@@ -307,10 +327,44 @@ If you return an object from `remember` and it has a field where the key is `Dis
 
 For an example of how this is used, see `rememberLaunchedEffect`.
 
+### Equality checks
+Matchbox skips re-rendering when a value hasn't changed, including for component arguments and `remember()` keys. By default it uses [`valueOf()`](https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/Object/valueOf) to check for equality, but you can override that in multiple places:
+```ts
+configureMatchbox({ defaultEqualityCheck: strictEquals })                  // everywhere
+
+const byContents = (a: string[], b: string[]) => a.join() === b.join()
+prop<string[]>([], { equalityCheck: byContents })                          // specific parameter
+mutableStateOf<string[]>([], { equalityCheck: byContents })                // specific state
+remember(() => sort(items), [items], { equalityCheck: byContents })        // specific remember
+```
+
 ### Accessing the host element
 In general, you shouldn't be manually reading or manipulating DOM in Matchbox, instead using declarative state for that. However, in some cases, it's significantly simpler to use the DOM manually. 
 
 So, in a render function, you can use `rememberHost()` to get a handle to the host element of the component.
+
+### Building helpers over `component()`
+Often you'll want to make a helper function that wraps `component()` to abstract some functionality shared by multiple components. The typing can be a little tricky for this:
+```ts
+const ItemsContext = defineContext<number[]>()
+
+export function itemsComponent<R extends unknown[]>(
+  render: (items: number[], ...rest: R) => TemplateResult,
+  options?: ComponentOptions,
+) {
+  return component((...rest: R) => {
+    const items = rememberContextConsumer(ItemsContext) // any shared functionality
+    return html`<ul>${render(items, ...rest)}</ul>`     // can also wrap rendered HTML
+  }, options)
+}
+
+const AddComponent = itemsComponent((items: number[], toAdd: number) => 
+  html`${items.map(i => html`<li>${i + toAdd}</li>`)}`
+) 
+const MultiplyComponent = itemsComponent((items: number[], multiplyBy: number) => 
+  html`${items.map(i => html`<li>${i * multiplyBy}</li>`)}`
+) 
+```
 
 ## Appendix
 

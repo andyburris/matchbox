@@ -23,13 +23,12 @@
     "build": "vite build",
     "prepack": "cp ../../LICENSE.md . && vite build"
   },
-  "dependencies": {
-    "matchbox-wc": "^0.4.0"
-  },
   "peerDependencies": {
+    "@matchbox-wc/protocols": "^0.1.0",
     "lit-html": "~3.3.3"
   },
   "devDependencies": {
+    "@matchbox-wc/protocols": "^0.1.0",
     "lit-html": "3.3.3",
     "typescript": "^5.9.3",
     "vite": "^8.2.1",

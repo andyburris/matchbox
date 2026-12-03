@@ -1,7 +1,7 @@
 import { html, nothing, TemplateResult } from 'lit-html';
 import { type DirectiveResult } from 'lit-html/directive.js';
 import { activeMatchboxOptions } from './config';
-import { DefaultsFor, PropDef, readDefaults } from './props';
+import { args, attributeNameOf, fromArgs, type Mapping, type Param, type Unmapped } from './params';
 import { ReactivityController } from './reactivity';
 import { Disposable } from "./remember";
 
@@ -16,7 +16,7 @@ export type RegisteredComponent<A extends any[], T extends string> =
 export type ComponentDef<A extends any[]> = ((...args: A) => HostElementTemplate) & {
   /** Adds this component to the custom element registry as `tagName`, and returns a function
    *  that renders it with its arguments bound as attributes or properties. */
-  register<T extends `${string}-${string}`>(tagName: T, ...defaults: DefaultsArgs<A>): RegisteredComponent<A, T>;
+  register<T extends `${string}-${string}`, M extends Mapping<A>>(tagName: T, ...mapping: MappingArgs<A, M>): RegisteredComponent<A, T>;
 };
 
 /* ANONYMOUS */
@@ -30,17 +30,16 @@ export function component<A extends any[]>(
   ]);
 
   return Object.assign(mount, {
-    register<T extends `${string}-${string}`>(tagName: T, defaults?: readonly Record<string, unknown>[]) {
-      const props = defineComponent(tagName, render as ComponentRenderFn, options, defaults ?? []);
-      const bindings = props.map(bindingFor);
+    register<T extends `${string}-${string}`>(tagName: T, mapping?: Mapping<A>) {
+      // Only a component with no parameters can leave out its mapping
+      const resolved: Mapping<unknown[]> = mapping ?? args();
+      defineComponent(tagName, render as ComponentRenderFn, options, resolved);
+      const params = Object.entries(resolved.params);
 
-      const mounted = mountFn(() => tagName, bindings, (args) =>
-        props.map((prop, index) => {
-          if (args[index] !== undefined) return args[index];
-          // Removing an attribute falls back to the default; a property has to be given it
-          return prop.usesAttribute ? nothing : prop.value;
-        })
-      );
+      const mounted = mountFn(() => tagName, params.map(bindingFor), (callArgs) => {
+        const values = fromArgs(resolved, callArgs);
+        return params.map(([key, param]) => valueFor(param, values[key]));
+      });
 
       return Object.assign(mounted, { tagName });
     }
@@ -55,7 +54,7 @@ type MountPayload = {
 };
 
 export type HostElementProps = Record<string, unknown> & {
-  /* Applies a list of Lit directives (e.g. MyEvent.listen(...)) to this host element */
+  /* Applies a list of Lit directives (e.g. listen(MyEvent, () => ...)) to this host element */
   $directives?: readonly DirectiveResult[];
 };
 export type HostElementTemplate = TemplateResult & {
@@ -64,7 +63,7 @@ export type HostElementTemplate = TemplateResult & {
 
 
 function sameArgs(a: readonly unknown[], b: readonly unknown[]): boolean {
-  return a.length === b.length && a.every((value, index) => value === b[index]);
+  return a.length === b.length && a.every((value, index) => activeMatchboxOptions.defaultEqualityCheck(value, b[index]));
 }
 
 class AnonymousMatchboxComponent extends HTMLElement {
@@ -132,16 +131,23 @@ let anonymousComponentTag: string | null = null;
 function ensureAnonymousComponentTag(): string {
   if (anonymousComponentTag) return anonymousComponentTag;
 
-  anonymousComponentTag = activeMatchboxOptions.componentTag;
+  anonymousComponentTag = activeMatchboxOptions.unregisteredComponentTag;
   if (!customElements.get(anonymousComponentTag)) customElements.define(anonymousComponentTag, AnonymousMatchboxComponent);
   return anonymousComponentTag;
 }
 
-function bindingFor(prop: PropDef): string {
-  if (!prop.usesAttribute) return `.${prop.name}`;
-  return typeof prop.value === "boolean" 
-    ? `?${prop.attributeName}` // for booleans, remove the attribute when false rather than setting "false"
-    : prop.attributeName;
+function bindingFor([key, param]: [string, Param<unknown>]): string {
+  switch (param.kind) {
+    case "property": return `.${key}`;
+    case "boolean": return `?${attributeNameOf(key, param)}`; // for booleans, remove the attribute when false rather than setting "false"
+    case "attribute": return attributeNameOf(key, param);
+  }
+}
+
+/** Removing an attribute falls back to its default; a property has to be given it */
+function valueFor(param: Param<unknown>, value: unknown): unknown {
+  if (value === undefined) return param.kind === "property" ? param.defaultValue : nothing;
+  return param.kind === "attribute" && param.converter.stringify ? param.converter.stringify(value) : value;
 }
 
 /** A binding with no name, which Lit turns into an ElementPart for a directive to attach to. */
@@ -209,20 +215,27 @@ function mountFn<A extends any[]>(
 }
 
 /* REGISTER */
-type DefaultsArgs<A extends any[]> = A extends []
-  ? [defaults?: DefaultsFor<[]>] // A component with no parameters has nothing to declare defaults for.
-  : [defaults: DefaultsFor<A>];
+type MappingArgs<A extends any[], M> = A extends []
+  ? [mapping?: Mapping<[]>] // A component with no parameters has nothing to map.
+  : [mapping: M & Complete<A, M>];
 
+/** Requires every parameter to be mapped, even optional ones, so none is silently left unset from HTML */
+type Complete<A, M> = M extends Mapping<any, infer S>
+  ? [Unmapped<A, S>] extends [never] ? unknown : { "~unmapped": Unmapped<A, S> }
+  : unknown;
+  
 function defineComponent(
   tagName: string,
   renderFn: ComponentRenderFn,
   options: ComponentOptions,
-  defaults: readonly Record<string, unknown>[]
-): PropDef[] {
-  const props = readDefaults(defaults);
+  mapping: Mapping<unknown[]>
+): void {
+  const observedAttributes = Object.entries(mapping.params)
+    .filter(([, param]) => param.kind !== "property")
+    .map(([key, param]) => attributeNameOf(key, param));
 
   class MinimalReactiveElement extends HTMLElement {
-    static observedAttributes = props.filter((p) => p.usesAttribute).map((p) => p.attributeName);
+    static observedAttributes = observedAttributes;
     private _controller: ReactivityController;
 
     constructor() {
@@ -230,7 +243,7 @@ function defineComponent(
       const root = attachRoot(this, options);
 
       // Initialize the core controller layer
-      this._controller = new ReactivityController(this, root, renderFn, props);
+      this._controller = new ReactivityController(this, root, renderFn, mapping);
     }
 
     attributeChangedCallback(name: string, _oldValue: string | null, value: string | null): void {
@@ -257,7 +270,6 @@ function defineComponent(
   }
 
   customElements.define(tagName, MinimalReactiveElement);
-  return props;
 }
 
 /* COMMON */

@@ -1,7 +1,7 @@
 import { render, type TemplateResult } from "lit-html";
 import { ComponentRenderFn } from "./component";
 import { activeMatchboxOptions } from "./config";
-import { PropDef } from "./props";
+import { attributeNameOf, toArgs, type Mapping, type Param, type Params } from "./params";
 
 export const runtime = {
   currentController: null as (ReactivityController | null),
@@ -14,7 +14,8 @@ export type HooksCacheRecord<T> = {
 }
 export class ReactivityController {
   private _props: Record<string, unknown> = {};
-  private _propsByAttribute = new Map<string, PropDef>();
+  private _params: Params = {};
+  private _attributes = new Map<string, { key: string; param: Exclude<Param<unknown>, { kind: "property" }> }>();
   private renderArgs: () => readonly unknown[];
 
   public hooksCache: HooksCacheRecord<any>[] = [];
@@ -23,26 +24,27 @@ export class ReactivityController {
   /* Flag to make sure we only render when the component is hydrated, even when attributes are changed beforehand. */
   public isMounted = false;
 
-  constructor(host: HTMLElement, root: ShadowRoot, renderFn: ComponentRenderFn, propDefs: PropDef[]);
+  constructor(host: HTMLElement, root: ShadowRoot, renderFn: ComponentRenderFn, mapping: Mapping<unknown[]>);
   constructor(host: HTMLElement, root: ShadowRoot, renderFn: ComponentRenderFn, renderArgs: () => readonly unknown[]);
   constructor(
     public host: HTMLElement,
     public root: ShadowRoot,
     private renderFn: ComponentRenderFn,
-    renderArgsSource: PropDef[] | (() => readonly unknown[])
+    renderArgsSource: Mapping<unknown[]> | (() => readonly unknown[])
   ) {
     // There are no attributes for unregistered components
-    if (!Array.isArray(renderArgsSource)) {
+    if (typeof renderArgsSource === "function") {
       this.renderArgs = renderArgsSource;
       return;
     }
 
-    const propDefs = renderArgsSource;
-    this.renderArgs = () => propDefs.map((p) => this._props[p.name]);
-    for (const prop of propDefs) {
-      this._props[prop.name] = prop.value;
-      if (prop.usesAttribute) this._propsByAttribute.set(prop.attributeName, prop);
-      this.defineProp(prop.name);
+    const mapping = renderArgsSource;
+    this._params = mapping.params;
+    this.renderArgs = () => toArgs(mapping, this._props);
+    for (const [key, param] of Object.entries(mapping.params)) {
+      this._props[key] = param.defaultValue;
+      if (param.kind !== "property") this._attributes.set(attributeNameOf(key, param), { key, param });
+      this.defineProp(key);
     }
   }
 
@@ -64,14 +66,19 @@ export class ReactivityController {
   }
 
 
-  public handleAttributeChange(attributeName: string, value: string | null): void {
-    const prop = this._propsByAttribute.get(attributeName);
-    if (!prop) return;
+  public handleAttributeChange(attributeName: string, raw: string | null): void {
+    const attribute = this._attributes.get(attributeName);
+    if (!attribute) return;
 
-    const coerced = coerceAttribute(value, prop.value);
-    if (this._props[prop.name] === coerced) return;
+    const { key, param } = attribute;
+    this.setProp(key, raw === null ? param.defaultValue : param.converter.parse(raw));
+  }
 
-    this._props[prop.name] = coerced;
+  private setProp(key: string, value: unknown): void {
+    const equalityCheck = this._params[key]?.equalityCheck ?? activeMatchboxOptions.defaultEqualityCheck;
+    if (equalityCheck(this._props[key], value)) return;
+
+    this._props[key] = value;
     this.performUpdate();
   }
 
@@ -130,24 +137,9 @@ export class ReactivityController {
 
     Object.defineProperty(host, name, {
       get: () => this._props[name],
-      set: (value: unknown) => {
-        if (this._props[name] === value) return;
-        this._props[name] = value;
-        this.performUpdate();
-      },
+      set: (value: unknown) => this.setProp(name, value),
       configurable: true,
       enumerable: true
     });
-  }
-
-}
-
-/** Attributes are always strings, so the declared default supplies the type to convert to. */
-function coerceAttribute(raw: string | null, fallback: unknown): unknown {
-  if (raw === null) return fallback;
-  switch (typeof fallback) {
-    case "boolean": return raw !== "false"; // True if present and not the string "false"
-    case "number": return Number(raw);
-    default: return raw;
   }
 }

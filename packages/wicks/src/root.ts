@@ -1,6 +1,6 @@
+import { provideContext, type Context } from "@matchbox-wc/protocols";
 import { noChange, type ElementPart } from "lit-html";
 import { Directive, PartType, type PartInfo } from "lit-html/directive.js";
-import { type Context } from "matchbox-wc/protocols";
 
 export abstract class RootController<O> {
   private syncQueued = false;
@@ -39,7 +39,7 @@ export abstract class RootDirective<O, R extends RootController<O>> extends Dire
     if (!this.root) {
       this.root = this.create(part.element);
       // Attached synchronously, so it is listening before any part's deferred request
-      part.element.addEventListener("context-request", this.context.provider(this.root).handle);
+      part.element.addEventListener("context-request", provideContext(this.context.provider(this.root)));
     }
     this.root.setOptions(options);
     return noChange;
